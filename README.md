@@ -10,6 +10,7 @@ Grafana Cloud 外形監視 (Synthetic Monitoring) の検証用 Web サイトで�
 - レスポンスタイムの動的変更
 - HTTPエラーシミュレーション（エラー率・エラーコード設定）
 - Grafana 用ヘルスチェック API (`/api/health`)
+- サービス時間の登録（ポータルから曜日ごとに設定）。サービス時間外は機能ページと `/api/health` が「サービス時間外です」（HTTP 503）を返す
 - Playwright 自動化のための `data-testid` 属性
 
 ## セットアップ
@@ -44,15 +45,17 @@ npx vercel deploy --prod
 
 または GitHub に push して Vercel ダッシュボードから連携。
 
-### 4. Vercel KV の設定（推奨）
+### 4. Redis の設定（必須）
 
-Vercel KV を設定すると、レスポンス遅延・エラー設定が複数のサーバーインスタンス間で永続化されます。
+Redis（Vercel Marketplace の Upstash for Redis、または既存の Vercel KV）を設定すると、レスポンス遅延・エラー設定・サービス時間が全サーバーインスタンスで共有・永続化されます。
 
-1. Vercel ダッシュボード → Storage → Create Database → KV
-2. プロジェクトと連携 → 環境変数が自動で設定される
+1. Vercel ダッシュボード → Storage → Create Database → Upstash for Redis（無料プラン）
+2. プロジェクトと連携（Production / Preview）→ 環境変数が自動で設定される
 3. 再デプロイ
 
-**KV なしの場合:** 設定はメモリ内のみ保存され、サーバー再起動（cold start）でリセットされます。
+`KV_REST_API_URL` / `KV_REST_API_TOKEN` と `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` のどちらの名前にも対応しています。
+
+**Redis なしの場合:** 設定はインスタンスごとのメモリにしか保存されず、一部のリクエストにしか反映されません。サービス時間機能はミドルウェア（Edge）と API で別のメモリになるため、Redis なしでは動作しません。
 
 ---
 
@@ -117,7 +120,7 @@ export default async function () {
 
 | エンドポイント | 説明 | 認証 |
 |----------------|------|------|
-| `/api/health` | HTTP チェック用。JSON でステータスを返す | 不要 |
+| `/api/health` | HTTP チェック用。JSON でステータスを返す（サービス時間外は 503） | 不要 |
 | `/login` | ブラウザチェック起点 | 不要 |
 | `/dashboard` | ダッシュボード | 要ログイン |
 | `/features/page-a` | 機能A（コンテンツ検証: `CONTENT_MARKER_FEATURE_A_OK`） | 要ログイン |
@@ -133,3 +136,15 @@ export default async function () {
    - **レスポンス遅延**: ミリ秒単位（例: 3000ms = 3秒）
    - **エラーシミュレーション**: 有効化 → 発生率(%) → HTTPエラーコード
 3. 保存後、即座に全リクエストへ適用される
+
+---
+
+## サービス時間機能
+
+ポータル（ダッシュボード）の「サービス時間設定」で、曜日ごとのサービス時間を登録できます（日本時間で判定）。
+
+- サービス時間外は `/features/*` と `/api/health` が HTTP 503 の「サービス時間外です」を返します
+- ログイン・ポータル・設定は常に利用できます
+- 「今すぐサービス時間外にする」「今すぐサービス時間内にする」ボタンで、検証中にすぐ切り替えられます
+
+Grafana Cloud の外形監視で「サービス時間外は通知しない」ことを検証する手順は [docs/service-hours-guide.md](docs/service-hours-guide.md) を参照してください。

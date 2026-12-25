@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { applyDelay, shouldSimulateError } from "@/lib/store";
 
+// リクエストごとに実行する（静的化されると遅延・エラーシミュレーションが効かないため）
+export const dynamic = "force-dynamic";
+
 const START_TIME = Date.now();
 
 export async function GET() {
@@ -28,6 +31,7 @@ export async function GET() {
   return NextResponse.json(
     {
       status: "ok",
+      service_status: "open",
       message: "POC Monitoring Site is running",
       timestamp: new Date().toISOString(),
       uptime_ms: Date.now() - START_TIME,

@@ -1,6 +1,7 @@
 import { getAuthUser } from "@/lib/auth";
 import { applyDelay, shouldSimulateError, getSettings, isKvAvailable } from "@/lib/store";
 import NavBar from "@/components/NavBar";
+import ServiceHoursCard from "@/components/ServiceHoursCard";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -95,6 +96,9 @@ export default async function DashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* サービス時間設定 */}
+        <ServiceHoursCard />
 
         {/* 機能ボタン */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

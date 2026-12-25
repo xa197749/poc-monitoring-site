@@ -1,28 +1,62 @@
 /**
  * 設定ストア
- * Vercel KV が設定されていれば永続化、なければメモリ内（コールドスタートでリセット）
+ * Redis（Vercel KV または Vercel Marketplace の Upstash for Redis）が設定されていれば永続化、
+ * なければメモリ内（インスタンスごと・コールドスタートでリセット）
  */
+import {
+  DEFAULT_SERVICE_HOURS,
+  normalizeServiceHours,
+  type ServiceHours,
+} from "./service-hours";
 
 // フォールバック用インメモリストア
 const localStore = new Map<string, unknown>();
 
+// Vercel KV（KV_REST_API_*）と Upstash（UPSTASH_REDIS_REST_*）のどちらの環境変数名にも対応
+function redisEnv(): { url: string; token: string } | null {
+  const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url, token } : null;
+}
+
+type KvClient = {
+  get<T>(key: string): Promise<T | null>;
+  set(key: string, value: unknown): Promise<unknown>;
+};
+let client: KvClient | null = null;
+
+async function getClient(): Promise<KvClient | null> {
+  const env = redisEnv();
+  if (!env) return null;
+  if (!client) {
+    // @vercel/kv はランタイムで動的インポート（Edge / Node 両対応）
+    const { createClient } = await import("@vercel/kv");
+    client = createClient({ url: env.url, token: env.token });
+  }
+  return client;
+}
+
 async function kvGet<T>(key: string): Promise<T | null> {
   try {
-    // @vercel/kv はランタイムで動的インポート
-    const { kv } = await import("@vercel/kv");
-    return await kv.get<T>(key);
+    const c = await getClient();
+    if (c) return await c.get<T>(key);
   } catch {
-    return (localStore.get(key) as T) ?? null;
+    // Redis に接続できない場合はメモリにフォールバック
   }
+  return (localStore.get(key) as T) ?? null;
 }
 
 async function kvSet(key: string, value: unknown): Promise<void> {
   try {
-    const { kv } = await import("@vercel/kv");
-    await kv.set(key, value);
+    const c = await getClient();
+    if (c) {
+      await c.set(key, value);
+      return;
+    }
   } catch {
-    localStore.set(key, value);
+    // Redis に接続できない場合はメモリにフォールバック
   }
+  localStore.set(key, value);
 }
 
 // デフォルト設定
@@ -89,5 +123,26 @@ export async function shouldSimulateError(): Promise<{ simulate: boolean; code: 
 }
 
 export async function isKvAvailable(): Promise<boolean> {
-  return !!(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
+  return redisEnv() !== null;
+}
+
+// ---- サービス時間 ----
+
+const SERVICE_HOURS_KEY = "settings:service_hours";
+
+export async function getServiceHours(): Promise<ServiceHours> {
+  const stored = await kvGet<unknown>(SERVICE_HOURS_KEY);
+  const normalized = normalizeServiceHours(stored);
+  if (!normalized) return DEFAULT_SERVICE_HOURS;
+  const updated_at =
+    stored && typeof (stored as ServiceHours).updated_at === "string"
+      ? (stored as ServiceHours).updated_at
+      : undefined;
+  return { ...normalized, updated_at };
+}
+
+export async function saveServiceHours(cfg: ServiceHours): Promise<ServiceHours> {
+  const value: ServiceHours = { ...cfg, updated_at: new Date().toISOString() };
+  await kvSet(SERVICE_HOURS_KEY, value);
+  return value;
 }
