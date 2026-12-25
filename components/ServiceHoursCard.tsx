@@ -308,7 +308,7 @@ export default function ServiceHoursCard() {
       </form>
 
       <p className="text-xs text-gray-400 mt-4">
-        サービス時間外は、機能A〜C と /api/health が「サービス時間外です」（HTTP 503）を返します。ログイン・ポータル・設定は常に利用できます。
+        サービス時間外は、顧客向けのページ（ログイン画面・ポータル・機能A〜C）と /api/health が「サービス時間外です」（HTTP 503）を返します。この管理画面は常に利用できます。
         Grafana Cloud 側の通知抑止（ミュートタイミング）は別途設定してください。
       </p>
     </section>

@@ -32,7 +32,7 @@ export default function GlobalError({
         </h1>
         <p className="text-gray-500 text-sm mb-2" data-testid="error-message">
           {simulatedCode
-            ? `HTTP ${simulatedCode} エラーをシミュレーション中です。設定画面でエラーシミュレーションをオフにしてください。`
+            ? `HTTP ${simulatedCode} エラーをシミュレーション中です。管理画面（/admin）でエラーシミュレーションをオフにしてください。`
             : "予期しないエラーが発生しました。しばらく待ってから再試行してください。"}
         </p>
         {/* Grafana コンテンツチェック用マーカー */}
@@ -50,10 +50,10 @@ export default function GlobalError({
             再試行
           </button>
           <Link
-            href="/settings"
+            href="/dashboard"
             className="bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm px-4 py-2 rounded-md"
           >
-            設定へ
+            ポータルへ戻る
           </Link>
         </div>
       </div>

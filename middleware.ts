@@ -11,18 +11,30 @@ import {
 const COOKIE_NAME = "auth_token";
 
 // 認証不要なパス
-const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/health"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/api/auth/login",
+  "/api/health",
+  "/admin/login",
+  "/api/admin/login",
+];
 
-// サービス時間外に 503 を返すパス（ログイン・ポータル・設定は常に利用可）
-const SERVICE_HOURS_PATHS = ["/features/", "/api/health"];
+// サービス時間外に 503 を返す顧客向けのパス（管理画面 /admin は常に利用可）
+function isCustomerPath(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    pathname.startsWith("/features/") ||
+    pathname === "/api/auth/login" ||
+    pathname === "/api/health"
+  );
+}
 
 function getSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET ?? "fallback-secret";
   return new TextEncoder().encode(secret);
-}
-
-function isServiceHoursTarget(pathname: string): boolean {
-  return SERVICE_HOURS_PATHS.some((p) => pathname.startsWith(p));
 }
 
 /** サービス時間外なら 503 レスポンスを返す。時間内なら null */
@@ -61,38 +73,38 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 認証不要なパスはそのまま通す（ヘルスチェックはサービス時間を判定）
-  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
-  if (isPublic) {
-    if (isServiceHoursTarget(pathname)) {
-      const closed = await closedResponse(pathname);
-      if (closed) return closed;
-    }
+  // 顧客向けのパスは、ログインの有無にかかわらずサービス時間を判定
+  if (isCustomerPath(pathname)) {
+    const closed = await closedResponse(pathname);
+    if (closed) return closed;
+  }
+
+  // 認証不要なパスはそのまま通す
+  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();
   }
 
   // 認証チェック
   const token = request.cookies.get(COOKIE_NAME)?.value;
-  if (!token) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(loginUrl);
+  let valid = false;
+  if (token) {
+    try {
+      await jwtVerify(token, getSecret());
+      valid = true;
+    } catch {
+      valid = false;
+    }
   }
+  if (valid) return NextResponse.next();
 
-  try {
-    await jwtVerify(token, getSecret());
-  } catch {
-    const loginUrl = new URL("/login", request.url);
-    return NextResponse.redirect(loginUrl);
+  // 未ログイン: API は 401、管理画面は管理画面のログインへ、それ以外は顧客ログインへ
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ message: "認証が必要です" }, { status: 401 });
   }
-
-  // ログイン済み: 機能ページはサービス時間を判定
-  if (isServiceHoursTarget(pathname)) {
-    const closed = await closedResponse(pathname);
-    if (closed) return closed;
-  }
-
-  return NextResponse.next();
+  const loginPath = pathname.startsWith("/admin") ? "/admin/login" : "/login";
+  const loginUrl = new URL(loginPath, request.url);
+  loginUrl.searchParams.set("redirect", pathname);
+  return NextResponse.redirect(loginUrl);
 }
 
 export const config = {

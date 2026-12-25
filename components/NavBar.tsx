@@ -25,7 +25,6 @@ export default function NavBar({ username }: NavBarProps) {
     { href: "/features/page-a", label: "機能A" },
     { href: "/features/page-b", label: "機能B" },
     { href: "/features/page-c", label: "機能C" },
-    { href: "/settings", label: "設定" },
   ];
 
   return (
