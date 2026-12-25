@@ -21,6 +21,7 @@ function redisEnv(): { url: string; token: string } | null {
 
 type KvClient = {
   get<T>(key: string): Promise<T | null>;
+  mget<T extends unknown[]>(...keys: string[]): Promise<T>;
   set(key: string, value: unknown): Promise<unknown>;
 };
 let client: KvClient | null = null;
@@ -44,6 +45,17 @@ async function kvGet<T>(key: string): Promise<T | null> {
     // Redis に接続できない場合はメモリにフォールバック
   }
   return (localStore.get(key) as T) ?? null;
+}
+
+// 複数キーを1回のコマンドで取得（Redis の無料枠を節約するため）
+async function kvMGet(keys: string[]): Promise<unknown[]> {
+  try {
+    const c = await getClient();
+    if (c) return await c.mget<unknown[]>(...keys);
+  } catch {
+    // Redis に接続できない場合はメモリにフォールバック
+  }
+  return keys.map((k) => localStore.get(k) ?? null);
 }
 
 async function kvSet(key: string, value: unknown): Promise<void> {
@@ -80,21 +92,22 @@ export type Settings = {
 
 export async function getSettings(): Promise<Settings> {
   const [delay_ms, error_enabled, error_rate, error_code, username, password_hash] =
-    await Promise.all([
-      kvGet<number>("settings:delay_ms"),
-      kvGet<boolean>("settings:error_enabled"),
-      kvGet<number>("settings:error_rate"),
-      kvGet<number>("settings:error_code"),
-      kvGet<string>("settings:username"),
-      kvGet<string>("settings:password_hash"),
-    ]);
+    (await kvMGet([
+      "settings:delay_ms",
+      "settings:error_enabled",
+      "settings:error_rate",
+      "settings:error_code",
+      "settings:username",
+      "settings:password_hash",
+    ])) as [number | null, boolean | null, number | null, number | null, string | null, string | null];
 
   return {
     delay_ms: delay_ms ?? DEFAULTS.delay_ms,
     error_enabled: error_enabled ?? DEFAULTS.error_enabled,
     error_rate: error_rate ?? DEFAULTS.error_rate,
     error_code: error_code ?? DEFAULTS.error_code,
-    username: username ?? DEFAULTS.username,
+    // ユーザー名は文字列として扱う（数字だけの名前が数値で返る場合に備える）
+    username: username != null ? String(username) : DEFAULTS.username,
     password_hash: password_hash ?? DEFAULTS.password_hash,
   };
 }
@@ -114,10 +127,15 @@ export async function applyDelay(): Promise<void> {
 }
 
 export async function shouldSimulateError(): Promise<{ simulate: boolean; code: number }> {
-  const enabled = (await kvGet<boolean>("settings:error_enabled")) ?? false;
+  const [enabledRaw, rateRaw, codeRaw] = (await kvMGet([
+    "settings:error_enabled",
+    "settings:error_rate",
+    "settings:error_code",
+  ])) as [boolean | null, number | null, number | null];
+  const enabled = enabledRaw ?? false;
   if (!enabled) return { simulate: false, code: 0 };
-  const rate = (await kvGet<number>("settings:error_rate")) ?? 0;
-  const code = (await kvGet<number>("settings:error_code")) ?? 500;
+  const rate = rateRaw ?? 0;
+  const code = codeRaw ?? 500;
   const simulate = Math.random() * 100 < rate;
   return { simulate, code };
 }

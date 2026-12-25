@@ -1,7 +1,6 @@
 import { getAuthUser } from "@/lib/auth";
-import { applyDelay, shouldSimulateError, getSettings, isKvAvailable } from "@/lib/store";
+import { applyDelay, shouldSimulateError } from "@/lib/store";
 import NavBar from "@/components/NavBar";
-import ServiceHoursCard from "@/components/ServiceHoursCard";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +16,6 @@ export default async function DashboardPage() {
   }
 
   const user = await getAuthUser();
-  const settings = await getSettings();
-  const kvAvailable = await isKvAvailable();
 
   const features = [
     {
@@ -63,42 +60,6 @@ export default async function DashboardPage() {
             ようこそ、<strong>{user?.username}</strong> さん
           </p>
         </div>
-
-        {/* KV 未設定の警告 */}
-        {!kvAvailable && (
-          <div className="mb-6 bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-3 text-sm text-yellow-800">
-            <strong>注意:</strong> Vercel KV が未設定です。レスポンスタイム・エラー設定はサーバー再起動でリセットされます。
-            永続化するには <code>.env.local</code> に KV の環境変数を追加してください。
-          </div>
-        )}
-
-        {/* 現在の監視設定ステータス */}
-        <div className="bg-white border border-gray-200 rounded-lg p-5 mb-8">
-          <h2 className="text-sm font-semibold text-gray-700 mb-3">現在の監視設定</h2>
-          <div className="grid grid-cols-3 gap-4 text-sm">
-            <div>
-              <span className="text-gray-500">レスポンス遅延</span>
-              <p className="font-medium text-gray-800 mt-0.5">
-                {settings.delay_ms === 0 ? "なし" : `${settings.delay_ms} ms`}
-              </p>
-            </div>
-            <div>
-              <span className="text-gray-500">エラーシミュレーション</span>
-              <p className={`font-medium mt-0.5 ${settings.error_enabled ? "text-red-600" : "text-gray-800"}`}>
-                {settings.error_enabled
-                  ? `有効 (${settings.error_rate}% / HTTP ${settings.error_code})`
-                  : "無効"}
-              </p>
-            </div>
-            <div>
-              <span className="text-gray-500">ログインユーザー</span>
-              <p className="font-medium text-gray-800 mt-0.5">{settings.username}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* サービス時間設定 */}
-        <ServiceHoursCard />
 
         {/* 機能ボタン */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

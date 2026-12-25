@@ -143,14 +143,19 @@ export function renderClosedHtml(cfg: ServiceHours, now: Date = new Date()): str
 <title>サービス時間外です | POC Monitoring Site</title>
 </head>
 <body style="margin:0;font-family:system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;background:#f9fafb;color:#1f2937;">
-<main data-testid="service-closed-page" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;">
-  <div style="max-width:480px;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:32px;text-align:center;">
-    <div style="font-size:14px;font-weight:700;color:#b45309;letter-spacing:.05em;margin-bottom:8px;">503 Service Unavailable</div>
-    <h1 data-testid="service-closed-heading" style="font-size:24px;margin:0 0 16px;">サービス時間外です</h1>
-    <p style="font-size:14px;color:#4b5563;margin:0 0 8px;">サービス時間：<span data-testid="service-hours-text">${hours}</span></p>
-    <p style="font-size:13px;color:#6b7280;margin:0 0 24px;">現在時刻（日本時間）：${current}</p>
+<main data-testid="service-closed-page" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;">
+  <div style="max-width:520px;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:32px;box-sizing:border-box;">
+    <p style="font-size:13px;font-weight:700;color:#6b7280;text-align:center;margin:0 0 16px;">POC Monitoring Site</p>
+    <h1 data-testid="service-closed-heading" style="font-size:24px;text-align:center;margin:0 0 8px;">サービス時間外です</h1>
+    <p style="font-size:14px;color:#4b5563;text-align:center;margin:0 0 24px;">ただいまの時間はご利用いただけません。</p>
+    <section data-testid="service-closed-notice" style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:16px;margin:0 0 20px;">
+      <p style="font-size:13px;font-weight:700;color:#92400e;margin:0 0 6px;">お知らせ</p>
+      <p style="font-size:14px;color:#78350f;margin:0 0 4px;line-height:1.7;">本サービスの受付時間は次のとおりです。</p>
+      <p style="font-size:15px;font-weight:700;color:#78350f;margin:0 0 4px;line-height:1.7;" data-testid="service-hours-text">${hours}</p>
+      <p style="font-size:14px;color:#78350f;margin:0;line-height:1.7;">ご不便をおかけしますが、受付時間内に改めてアクセスしてください。</p>
+    </section>
+    <p style="font-size:12px;color:#9ca3af;text-align:center;margin:0;">現在時刻（日本時間）：${current}</p>
     <span data-testid="service-closed-marker" style="display:none">SERVICE_CLOSED</span>
-    <a href="/dashboard" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-size:14px;padding:8px 16px;border-radius:6px;">ポータルへ戻る</a>
   </div>
 </main>
 </body>
